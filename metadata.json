@@ -1,0 +1,6 @@
+{
+  "name": "Pinpress",
+  "description": "Community design board and boutique shop preview for enamel pins, die-cut stickers, acrylic keychains, and miniature trinkets.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

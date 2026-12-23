@@ -1,0 +1,131 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+
+  /* VONTIBEY crafts brand tokens: Dark Red, Charcoal Black #38383A, Off-White */
+  --color-vc-red: #8b1e24;
+  --color-vc-red-dark: #6d1419;
+  --color-vc-red-soft: #f5eaea;
+  --color-vc-ink: #38383a;
+  --color-vc-ink-deep: #29292b;
+  --color-vc-muted: #5e5c5a;
+  --color-vc-paper: #f6f4f1;
+  --color-vc-surface: #efece7;
+  --color-vc-border: #dcd7d0;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    background-color: #f6f4f1;
+    color: #38383a;
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background-color: #f6f4f1;
+    color: #38383a;
+    overflow-x: hidden;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  :focus-visible {
+    outline: 2px solid #8b1e24;
+    outline-offset: 2px;
+  }
+}
+
+/* Smooth animated logo preloader shards */
+@keyframes vcShardTop {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -48px, 0) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes vcShardLeft {
+  0% {
+    opacity: 0;
+    transform: translate3d(-44px, 38px, 0) scale(0.94);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes vcShardRight {
+  0% {
+    opacity: 0;
+    transform: translate3d(44px, 42px, 0) scale(0.94);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes vcLogoBreathe {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.94;
+  }
+  55% {
+    transform: scale(1.045);
+    opacity: 1;
+  }
+}
+
+.vc-logo-shard {
+  transform-box: view-box;
+  transform-origin: 309px 282px;
+  will-change: transform, opacity;
+}
+
+.vc-logo-top {
+  animation: vcShardTop 0.62s cubic-bezier(0.16, 1, 0.3, 1) 0.06s both;
+}
+
+.vc-logo-left {
+  animation: vcShardLeft 0.64s cubic-bezier(0.16, 1, 0.3, 1) 0.16s both;
+}
+
+.vc-logo-right {
+  animation: vcShardRight 0.68s cubic-bezier(0.16, 1, 0.3, 1) 0.24s both;
+}
+
+.vc-logo-breathe {
+  animation: vcLogoBreathe 1.15s cubic-bezier(0.4, 0, 0.2, 1) 0.55s 1 both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .vc-logo-top,
+  .vc-logo-left,
+  .vc-logo-right,
+  .vc-logo-breathe {
+    animation: none !important;
+  }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

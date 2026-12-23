@@ -1,0 +1,323 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Non-PII display profile for a signed-in community member.",
+      "type": "object",
+      "properties": {
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Public creator display name."
+        },
+        "photoUrl": {
+          "type": "string",
+          "maxLength": 500,
+          "pattern": "^(|https://.*)$",
+          "description": "Optional avatar image URL."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was last updated."
+        }
+      },
+      "required": ["displayName", "photoUrl", "createdAt", "updatedAt"]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Storefront catalog product managed from the developer page.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "Product display title."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["pin", "sticker", "keychain", "trinket"],
+          "description": "Product category."
+        },
+        "price": {
+          "type": "number",
+          "description": "Unit price in Philippine Pesos (PHP)."
+        },
+        "availabilityLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Stock status label such as In stock, Pre-drop, or Sold out."
+        },
+        "dimensions": {
+          "type": "string",
+          "maxLength": 60,
+          "description": "Physical dimensions or pack count."
+        },
+        "description": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 500,
+          "description": "Short storefront description."
+        },
+        "imageUrl": {
+          "type": "string",
+          "maxLength": 160000,
+          "pattern": "^(|/src/assets/images/[a-zA-Z0-9_\\-]+\\.(jpg|jpeg|png|webp|gif)|/assets/aistudio/[a-zA-Z0-9_\\-]+\\.(jpg|jpeg|png|webp|gif)|https://[^\\s\"<>]+|data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+)$",
+          "description": "Product photo URL or compressed data URL."
+        },
+        "variants": {
+          "type": "array",
+          "description": "Bounded list of 1 to 6 selectable finishes or options."
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["public", "hidden"],
+          "description": "Controls whether the product is visible in the public shop drop."
+        },
+        "sortOrder": {
+          "type": "integer",
+          "description": "Display ordering index."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "name",
+        "category",
+        "price",
+        "availabilityLabel",
+        "dimensions",
+        "description",
+        "imageUrl",
+        "variants",
+        "visibility",
+        "sortOrder",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Submission": {
+      "title": "Submission",
+      "description": "A user-uploaded pin badge design or product recommendation posted to the community board.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 80,
+          "description": "Short title for the pin, sticker, keychain, or trinket concept."
+        },
+        "description": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 600,
+          "description": "Design notes, colorway suggestions, or recommendation details."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["pin", "sticker", "keychain", "trinket"],
+          "description": "Product category."
+        },
+        "submissionType": {
+          "type": "string",
+          "enum": ["design_upload", "recommendation"],
+          "description": "Whether the user uploaded artwork or submitted an idea recommendation."
+        },
+        "plating": {
+          "type": "string",
+          "enum": ["gold", "silver", "rose_gold", "black_nickel", "matte_vinyl", "clear_acrylic", "antique_brass"],
+          "description": "Suggested metal plating or material finish."
+        },
+        "badgeShape": {
+          "type": "string",
+          "enum": ["die_cut", "round", "heart", "shield", "star", "cloud"],
+          "description": "Silhouette shape for preview mockups."
+        },
+        "accentColor": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "minLength": 7,
+          "maxLength": 7,
+          "description": "Primary enamel or accent hex color."
+        },
+        "motif": {
+          "type": "string",
+          "enum": ["cat", "frog", "moon", "flower", "tea", "mushroom", "fish", "strawberry", "sun", "heart", "star", "spark"],
+          "description": "Illustration motif used when no image is uploaded."
+        },
+        "imageUrl": {
+          "type": "string",
+          "maxLength": 160000,
+          "pattern": "^(|/src/assets/images/[a-zA-Z0-9_\\-]+\\.(jpg|jpeg|png|webp)|https://.+|data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+)$",
+          "description": "Optional uploaded design thumbnail (compressed data URL) or studio image path."
+        },
+        "authorId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128,
+          "description": "UID of the creator who posted the submission."
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Display name shown alongside the submission."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["open", "in_review", "selected"],
+          "description": "Studio production review state."
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["public"],
+          "description": "Visibility gate for public gallery queries."
+        },
+        "voteCount": {
+          "type": "integer",
+          "description": "Total community recommendations/votes synced atomically with votes subcollection."
+        },
+        "commentCount": {
+          "type": "integer",
+          "description": "Total comments synced atomically with comments subcollection."
+        },
+        "lastCommentId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]*$",
+          "maxLength": 128,
+          "description": "ID of the most recently added or removed comment used to atomically verify commentCount updates."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "title",
+        "description",
+        "category",
+        "submissionType",
+        "plating",
+        "badgeShape",
+        "accentColor",
+        "motif",
+        "imageUrl",
+        "authorId",
+        "authorName",
+        "status",
+        "visibility",
+        "voteCount",
+        "commentCount",
+        "lastCommentId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Vote": {
+      "title": "Vote",
+      "description": "Single vote record keyed by voter UID under a submission.",
+      "type": "object",
+      "properties": {
+        "voterId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128,
+          "description": "UID of the voting user."
+        },
+        "submissionId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128,
+          "description": "ID of the parent submission."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the vote."
+        }
+      },
+      "required": ["voterId", "submissionId", "createdAt"]
+    },
+    "Comment": {
+      "title": "Comment",
+      "description": "Community comment on a submission.",
+      "type": "object",
+      "properties": {
+        "submissionId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128,
+          "description": "ID of the parent submission."
+        },
+        "authorId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128,
+          "description": "UID of the comment author."
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Public display name of the commenter."
+        },
+        "body": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 500,
+          "description": "Comment text."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        }
+      },
+      "required": ["submissionId", "authorId", "authorName", "body", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private-read non-PII user profile docs keyed by auth UID."
+    },
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Storefront catalog items managed by the admin on the Developer page."
+    },
+    "/submissions/{submissionId}": {
+      "schema": { "$ref": "#/entities/Submission" },
+      "description": "Public community pin badge designs and product recommendations."
+    },
+    "/submissions/{submissionId}/votes/{voterId}": {
+      "schema": { "$ref": "#/entities/Vote" },
+      "description": "Atomic per-user vote records preventing duplicate votes."
+    },
+    "/submissions/{submissionId}/comments/{commentId}": {
+      "schema": { "$ref": "#/entities/Comment" },
+      "description": "Threaded community comments on a submission."
+    }
+  }
+}

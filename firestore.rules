@@ -1,0 +1,382 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Hardened Global Helpers
+    // -------------------------------------------------------------------------
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser()
+        && request.auth.token.email in [
+          'jesummargacinio@gmail.com',
+          'margaciniojesu@gmail.com',
+          'vhonmar12345@gmail.com',
+          'marvhonmargacinioln@gmail.com'
+        ];
+    }
+
+    // -------------------------------------------------------------------------
+    // Validation Blueprints (no existing() or diff() inside helpers)
+    // -------------------------------------------------------------------------
+    function isValidUserProfile(data) {
+      return data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 60
+        && data.photoUrl is string
+        && data.photoUrl.size() <= 500
+        && data.photoUrl.matches('^(|https://[^\\s"<>]+)$')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProduct(data) {
+      return data.name is string
+        && data.name.size() >= 2
+        && data.name.size() <= 80
+        && data.category in ['pin', 'sticker', 'keychain', 'trinket']
+        && data.price is number
+        && data.price >= 0
+        && data.price <= 1000000
+        && data.availabilityLabel is string
+        && data.availabilityLabel.size() >= 1
+        && data.availabilityLabel.size() <= 40
+        && data.dimensions is string
+        && data.dimensions.size() <= 60
+        && data.description is string
+        && data.description.size() >= 5
+        && data.description.size() <= 500
+        && data.imageUrl is string
+        && data.imageUrl.size() <= 160000
+        && data.imageUrl.matches('^(|/src/assets/images/[a-zA-Z0-9_\\-]+\\.(jpg|jpeg|png|webp|gif)|/assets/aistudio/[a-zA-Z0-9_\\-]+\\.(jpg|jpeg|png|webp|gif)|https://[^\\s"<>]+|data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+)$')
+        && data.variants is list
+        && data.variants.size() >= 1
+        && data.variants.size() <= 6
+        && data.variants[0] is string
+        && data.variants[0].size() >= 1
+        && data.variants[0].size() <= 40
+        && data.visibility in ['public', 'hidden']
+        && data.sortOrder is int
+        && data.sortOrder >= 0
+        && data.sortOrder <= 10000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSubmission(data) {
+      return data.title is string
+        && data.title.size() >= 3
+        && data.title.size() <= 80
+        && data.description is string
+        && data.description.size() >= 5
+        && data.description.size() <= 600
+        && data.category in ['pin', 'sticker', 'keychain', 'trinket']
+        && data.submissionType in ['design_upload', 'recommendation']
+        && data.plating in ['gold', 'silver', 'rose_gold', 'black_nickel', 'matte_vinyl', 'clear_acrylic', 'antique_brass']
+        && data.badgeShape in ['die_cut', 'round', 'heart', 'shield', 'star', 'cloud']
+        && data.accentColor is string
+        && data.accentColor.size() == 7
+        && data.accentColor.matches('^#[0-9a-fA-F]{6}$')
+        && data.motif in ['cat', 'frog', 'moon', 'flower', 'tea', 'mushroom', 'fish', 'strawberry', 'sun', 'heart', 'star', 'spark']
+        && data.imageUrl is string
+        && data.imageUrl.size() <= 160000
+        && data.imageUrl.matches('^(|/src/assets/images/[a-zA-Z0-9_\\-]+\\.(jpg|jpeg|png|webp)|https://[^\\s"<>]+|data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+)$')
+        && data.authorId is string
+        && isValidId(data.authorId)
+        && data.authorName is string
+        && data.authorName.size() >= 1
+        && data.authorName.size() <= 60
+        && data.status in ['open', 'in_review', 'selected']
+        && data.visibility == 'public'
+        && data.voteCount is int
+        && data.voteCount >= 0
+        && data.commentCount is int
+        && data.commentCount >= 0
+        && data.lastCommentId is string
+        && data.lastCommentId.size() <= 128
+        && data.lastCommentId.matches('^[a-zA-Z0-9_\\-]*$')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidVote(data, submissionId, voterId) {
+      return data.voterId is string
+        && data.voterId == request.auth.uid
+        && data.voterId == voterId
+        && data.submissionId is string
+        && data.submissionId == submissionId
+        && data.createdAt is timestamp;
+    }
+
+    function isValidComment(data, submissionId) {
+      return data.submissionId is string
+        && data.submissionId == submissionId
+        && data.authorId is string
+        && isValidId(data.authorId)
+        && data.authorName is string
+        && data.authorName.size() >= 1
+        && data.authorName.size() <= 60
+        && data.body is string
+        && data.body.size() >= 2
+        && data.body.size() <= 500
+        && data.createdAt is timestamp;
+    }
+
+    // Read-only collection-group rule so a signed-in user can fetch their own votes in one query
+    match /{path=**}/votes/{voterId} {
+      allow list: if isSignedIn() && existing().voterId == request.auth.uid;
+    }
+
+    // -------------------------------------------------------------------------
+    // /users/{userId} — Non-PII display profile, strictly private reads
+    // -------------------------------------------------------------------------
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && incoming().keys().hasAll(['displayName', 'photoUrl', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['displayName', 'photoUrl', 'createdAt', 'updatedAt'])
+        && isValidUserProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoUrl', 'updatedAt'])
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    // -------------------------------------------------------------------------
+    // /products/{productId} — Storefront products managed by the verified admin
+    // -------------------------------------------------------------------------
+    match /products/{productId} {
+      allow get: if isValidId(productId) && (existing().visibility == 'public' || isAdmin());
+      allow list: if existing().visibility == 'public' || isAdmin();
+
+      allow create: if isAdmin()
+        && isValidId(productId)
+        && incoming().keys().hasAll([
+          'name', 'category', 'price', 'availabilityLabel', 'dimensions',
+          'description', 'imageUrl', 'variants', 'visibility', 'sortOrder',
+          'createdAt', 'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'name', 'category', 'price', 'availabilityLabel', 'dimensions',
+          'description', 'imageUrl', 'variants', 'visibility', 'sortOrder',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidProduct(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(productId)
+        && isValidProduct(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'category', 'price', 'availabilityLabel', 'dimensions',
+          'description', 'imageUrl', 'variants', 'visibility', 'sortOrder',
+          'updatedAt'
+        ]);
+
+      allow delete: if isAdmin() && isValidId(productId);
+    }
+
+    // -------------------------------------------------------------------------
+    // /submissions/{submissionId} — Public gallery of designs & recommendations
+    // -------------------------------------------------------------------------
+    match /submissions/{submissionId} {
+      allow get: if isValidId(submissionId) && (
+        existing().visibility == 'public'
+        || (isSignedIn() && existing().authorId == request.auth.uid)
+        || isAdmin()
+      );
+
+      allow list: if existing().visibility == 'public'
+        || (isSignedIn() && existing().authorId == request.auth.uid)
+        || isAdmin();
+
+      allow create: if isVerifiedUser()
+        && isValidId(submissionId)
+        && incoming().keys().hasAll([
+          'title', 'description', 'category', 'submissionType', 'plating',
+          'badgeShape', 'accentColor', 'motif', 'imageUrl', 'authorId',
+          'authorName', 'status', 'visibility', 'voteCount', 'commentCount',
+          'lastCommentId', 'createdAt', 'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'title', 'description', 'category', 'submissionType', 'plating',
+          'badgeShape', 'accentColor', 'motif', 'imageUrl', 'authorId',
+          'authorName', 'status', 'visibility', 'voteCount', 'commentCount',
+          'lastCommentId', 'createdAt', 'updatedAt'
+        ])
+        && isValidSubmission(incoming())
+        && incoming().authorId == request.auth.uid
+        && incoming().status == 'open'
+        && incoming().voteCount == 0
+        && incoming().commentCount == 0
+        && incoming().lastCommentId == ''
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(submissionId)
+        && isValidSubmission(incoming())
+        && incoming().authorId == existing().authorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Admin review status update
+          (
+            isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+          // Action: Owner edits design metadata
+          || (
+            existing().authorId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'description', 'category', 'submissionType',
+              'plating', 'badgeShape', 'accentColor', 'motif', 'imageUrl', 'updatedAt'
+            ])
+          )
+          // Action: Atomic +1 vote paired with /votes/{uid} create
+          || (
+            incoming().diff(existing()).affectedKeys().hasOnly(['voteCount', 'updatedAt'])
+            && incoming().voteCount == existing().voteCount + 1
+            && !exists(/databases/$(database)/documents/submissions/$(submissionId)/votes/$(request.auth.uid))
+            && existsAfter(/databases/$(database)/documents/submissions/$(submissionId)/votes/$(request.auth.uid))
+          )
+          // Action: Atomic -1 vote paired with /votes/{uid} delete
+          || (
+            incoming().diff(existing()).affectedKeys().hasOnly(['voteCount', 'updatedAt'])
+            && incoming().voteCount == existing().voteCount - 1
+            && existing().voteCount > 0
+            && exists(/databases/$(database)/documents/submissions/$(submissionId)/votes/$(request.auth.uid))
+            && !existsAfter(/databases/$(database)/documents/submissions/$(submissionId)/votes/$(request.auth.uid))
+          )
+          // Action: Atomic +1 comment paired with /comments/{lastCommentId} create
+          || (
+            incoming().diff(existing()).affectedKeys().hasOnly(['commentCount', 'lastCommentId', 'updatedAt'])
+            && incoming().commentCount == existing().commentCount + 1
+            && isValidId(incoming().lastCommentId)
+            && !exists(/databases/$(database)/documents/submissions/$(submissionId)/comments/$(incoming().lastCommentId))
+            && existsAfter(/databases/$(database)/documents/submissions/$(submissionId)/comments/$(incoming().lastCommentId))
+          )
+          // Action: Atomic -1 comment paired with /comments/{lastCommentId} delete
+          || (
+            incoming().diff(existing()).affectedKeys().hasOnly(['commentCount', 'lastCommentId', 'updatedAt'])
+            && incoming().commentCount == existing().commentCount - 1
+            && existing().commentCount > 0
+            && isValidId(incoming().lastCommentId)
+            && exists(/databases/$(database)/documents/submissions/$(submissionId)/comments/$(incoming().lastCommentId))
+            && !existsAfter(/databases/$(database)/documents/submissions/$(submissionId)/comments/$(incoming().lastCommentId))
+          )
+        );
+
+      allow delete: if isVerifiedUser()
+        && isValidId(submissionId)
+        && (existing().authorId == request.auth.uid || isAdmin());
+
+      // -----------------------------------------------------------------------
+      // /submissions/{submissionId}/votes/{voterId} — Atomic per-user vote
+      // -----------------------------------------------------------------------
+      match /votes/{voterId} {
+        allow get: if isSignedIn() && isValidId(submissionId) && isValidId(voterId) && (voterId == request.auth.uid || isAdmin());
+        allow list: if isSignedIn() && (existing().voterId == request.auth.uid || isAdmin());
+
+        allow create: if isVerifiedUser()
+          && isValidId(submissionId)
+          && isValidId(voterId)
+          && incoming().keys().hasAll(['voterId', 'submissionId', 'createdAt'])
+          && incoming().keys().hasOnly(['voterId', 'submissionId', 'createdAt'])
+          && isValidVote(incoming(), submissionId, voterId)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/submissions/$(submissionId))
+          && getAfter(/databases/$(database)/documents/submissions/$(submissionId)).data.voteCount
+            == get(/databases/$(database)/documents/submissions/$(submissionId)).data.voteCount + 1;
+
+        allow update: if false;
+
+        allow delete: if isVerifiedUser()
+          && isValidId(submissionId)
+          && isValidId(voterId)
+          && existing().voterId == request.auth.uid
+          && exists(/databases/$(database)/documents/submissions/$(submissionId))
+          && getAfter(/databases/$(database)/documents/submissions/$(submissionId)).data.voteCount
+            == get(/databases/$(database)/documents/submissions/$(submissionId)).data.voteCount - 1;
+      }
+
+      // -----------------------------------------------------------------------
+      // /submissions/{submissionId}/comments/{commentId} — Threaded discussion
+      // -----------------------------------------------------------------------
+      match /comments/{commentId} {
+        allow get: if isValidId(submissionId)
+          && isValidId(commentId)
+          && get(/databases/$(database)/documents/submissions/$(submissionId)).data.visibility == 'public';
+
+        allow list: if get(/databases/$(database)/documents/submissions/$(submissionId)).data.visibility == 'public';
+
+        allow create: if isVerifiedUser()
+          && isValidId(submissionId)
+          && isValidId(commentId)
+          && incoming().keys().hasAll(['submissionId', 'authorId', 'authorName', 'body', 'createdAt'])
+          && incoming().keys().hasOnly(['submissionId', 'authorId', 'authorName', 'body', 'createdAt'])
+          && isValidComment(incoming(), submissionId)
+          && incoming().authorId == request.auth.uid
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/submissions/$(submissionId))
+          && getAfter(/databases/$(database)/documents/submissions/$(submissionId)).data.commentCount
+            == get(/databases/$(database)/documents/submissions/$(submissionId)).data.commentCount + 1
+          && getAfter(/databases/$(database)/documents/submissions/$(submissionId)).data.lastCommentId == commentId;
+
+        allow update: if false;
+
+        allow delete: if isVerifiedUser()
+          && isValidId(submissionId)
+          && isValidId(commentId)
+          && (existing().authorId == request.auth.uid || isAdmin())
+          && exists(/databases/$(database)/documents/submissions/$(submissionId))
+          && getAfter(/databases/$(database)/documents/submissions/$(submissionId)).data.commentCount
+            == get(/databases/$(database)/documents/submissions/$(submissionId)).data.commentCount - 1
+          && getAfter(/databases/$(database)/documents/submissions/$(submissionId)).data.lastCommentId == commentId;
+      }
+    }
+  }
+}
